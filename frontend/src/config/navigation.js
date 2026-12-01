@@ -1,20 +1,21 @@
 export const ROLE_NAVIGATION = {
   DONOR: [
     { label: 'Dashboard', path: '/donor/dashboard', disabled: false },
+    { label: 'My Listings', path: '/donor/listings', disabled: false },
+    { label: 'Create Listing', path: '/donor/listings/new', disabled: false },
     { label: 'Profile', path: '/profile', disabled: false },
-    { label: 'My Listings', path: null, disabled: true, badge: 'Soon' },
-    { label: 'Create Listing', path: null, disabled: true, badge: 'Soon' },
   ],
   RECIPIENT: [
     { label: 'Dashboard', path: '/recipient/dashboard', disabled: false },
+    { label: 'Browse Listings', path: '/recipient/listings', disabled: false },
+    { label: 'My Claims', path: '/recipient/claims', disabled: false },
     { label: 'Profile', path: '/profile', disabled: false },
-    { label: 'Browse Listings', path: null, disabled: true, badge: 'Soon' },
-    { label: 'My Claims', path: null, disabled: true, badge: 'Soon' },
   ],
   ADMIN: [
     { label: 'Dashboard', path: '/admin/dashboard', disabled: false },
-    { label: 'Profile', path: '/profile', disabled: false },
     { label: 'Verify Recipients', path: '/admin/recipients', disabled: false },
+    { label: 'Food Listings', path: '/admin/listings', disabled: false },
+    { label: 'Profile', path: '/profile', disabled: false },
   ],
 };
 

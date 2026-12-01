@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 
@@ -102,7 +103,7 @@ export const RecipientDashboard = () => {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-6 shadow-xs">
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center space-x-3.5">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -111,15 +112,58 @@ export const RecipientDashboard = () => {
             </div>
             <div>
               <h2 className="text-base font-bold text-emerald-900">
-                Account Approved & Verified
+                Account Approved &amp; Verified
               </h2>
               <p className="text-sm text-emerald-800 mt-0.5">
-                Your charitable organization is approved and will be eligible to claim food when the claiming module is released.
+                {dashboardData?.message || 'Your charitable organization is approved to browse and claim active surplus food listings.'}
               </p>
             </div>
           </div>
+          <Link
+            to="/recipient/listings"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs shrink-0 text-center"
+          >
+            Browse Available Food →
+          </Link>
         </div>
       )}
+
+      {/* Live Claiming Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Available Listings</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-emerald-900 mt-1.5">
+            {isVerified ? (dashboardData?.availableListingsCount ?? 0) : '—'}
+          </p>
+          <span className="text-[11px] text-slate-400">
+            {isVerified ? 'Open right now' : 'Locked until verified'}
+          </span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-amber-200 bg-amber-50/30 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Active Claims</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-amber-900 mt-1.5">
+            {dashboardData?.activeClaimsCount ?? 0}
+          </p>
+          <span className="text-[11px] text-amber-700/80">Reserved for pickup</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-blue-200 bg-blue-50/30 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Completed Pickups</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-blue-900 mt-1.5">
+            {dashboardData?.completedClaimsCount ?? 0}
+          </p>
+          <span className="text-[11px] text-blue-700/80">Rescues completed</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Servings Received</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5">
+            {dashboardData?.totalServingsReceived ?? 0}
+          </p>
+          <span className="text-[11px] text-slate-400">Total meals rescued</span>
+        </div>
+      </div>
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -182,38 +226,49 @@ export const RecipientDashboard = () => {
           </div>
         </div>
 
-        {/* Future Modules */}
+        {/* Claiming Actions */}
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Claiming Features</h3>
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Claiming Actions</h3>
             <div className="space-y-2.5">
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between text-slate-400 cursor-not-allowed">
-                <div className="flex items-center space-x-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-200/60 flex items-center justify-center text-slate-400">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                    </svg>
+              {isVerified ? (
+                <Link
+                  to="/recipient/listings"
+                  className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 flex items-center justify-between text-emerald-900 transition-colors"
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white">
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                      </svg>
+                    </div>
+                    <span className="text-sm font-semibold">Browse Available Listings</span>
                   </div>
+                  <span className="text-xs font-bold text-emerald-700">→</span>
+                </Link>
+              ) : (
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 flex items-center justify-between text-amber-800 cursor-not-allowed">
                   <span className="text-sm font-medium">Browse Available Listings</span>
+                  <span className="text-[11px] font-semibold bg-amber-200/70 text-amber-900 px-2 py-0.5 rounded-full">
+                    Locked
+                  </span>
                 </div>
-                <span className="text-[11px] font-semibold bg-slate-200 text-slate-500 px-2 py-0.5 rounded-full">
-                  Upcoming
-                </span>
-              </div>
+              )}
 
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between text-slate-400 cursor-not-allowed">
+              <Link
+                to="/recipient/claims"
+                className="p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between text-slate-800 transition-colors"
+              >
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-200/60 flex items-center justify-center text-slate-400">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
-                  <span className="text-sm font-medium">My Claimed Food</span>
+                  <span className="text-sm font-semibold">My Claimed Food</span>
                 </div>
-                <span className="text-[11px] font-semibold bg-slate-200 text-slate-500 px-2 py-0.5 rounded-full">
-                  Upcoming
-                </span>
-              </div>
+                <span className="text-xs font-bold text-slate-500">→</span>
+              </Link>
             </div>
           </div>
 

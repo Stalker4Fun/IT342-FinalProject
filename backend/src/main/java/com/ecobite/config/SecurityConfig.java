@@ -83,6 +83,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/donor/**").hasRole("DONOR")
                         .requestMatchers("/api/recipient/**").hasRole("RECIPIENT")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/claims/**").hasRole("RECIPIENT")
+                        .requestMatchers("/api/listings/**").hasAnyRole("DONOR", "RECIPIENT", "ADMIN")
                         .requestMatchers("/api/users/**").hasAnyRole("DONOR", "RECIPIENT", "ADMIN")
                         .requestMatchers("/api/auth/logout", "/api/auth/me").authenticated()
                         .anyRequest().authenticated()

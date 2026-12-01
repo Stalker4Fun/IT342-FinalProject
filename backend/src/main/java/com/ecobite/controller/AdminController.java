@@ -1,7 +1,9 @@
 package com.ecobite.controller;
 
 import com.ecobite.dto.DashboardAdminResponse;
+import com.ecobite.dto.ListingResponse;
 import com.ecobite.dto.UserResponse;
+import com.ecobite.service.FoodListingService;
 import com.ecobite.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,15 +17,23 @@ import java.util.List;
 public class AdminController {
 
     private final UserService userService;
+    private final FoodListingService foodListingService;
 
-    public AdminController(UserService userService) {
+    public AdminController(UserService userService, FoodListingService foodListingService) {
         this.userService = userService;
+        this.foodListingService = foodListingService;
     }
 
     @GetMapping("/dashboard")
     public ResponseEntity<DashboardAdminResponse> getDashboard() {
         DashboardAdminResponse response = userService.getAdminDashboard();
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/listings")
+    public ResponseEntity<List<ListingResponse>> getAllListings(
+            @RequestParam(value = "status", required = false) String status) {
+        return ResponseEntity.ok(foodListingService.getAllListingsForAdmin(status));
     }
 
     @GetMapping("/recipients")
