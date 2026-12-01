@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ecobite_test_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+ecobite:
+  jwt:
+    secret: test_ecobite_super_secret_jwt_key_it342_2026_at_least_32_chars
+    expiration-minutes: 60
+  admin:
+    name: EcoBite System Admin
+    email: admin@ecobite.org
+    password: Admin123!
+  seed:
+    demo-data: true

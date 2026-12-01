@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 
@@ -48,7 +49,7 @@ export const DonorDashboard = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Welcome Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white p-6 sm:p-8 shadow-xs">
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white p-6 sm:p-8 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="max-w-3xl">
           <span className="inline-block text-xs font-semibold uppercase tracking-wider bg-white/20 backdrop-blur-xs px-3 py-1 rounded-full mb-3">
             Donor Portal
@@ -57,8 +58,49 @@ export const DonorDashboard = () => {
             {dashboardData?.message || `Welcome, ${profile?.name}!`}
           </h1>
           <p className="mt-2 text-emerald-100 text-sm sm:text-base leading-relaxed">
-            Your food establishment is active in the rescue network. When you post surplus edible food, local verified charities receive immediate notification for pickup.
+            Your food establishment is active in the rescue network. Post surplus edible food so verified local charities can immediately reserve and pick it up.
           </p>
+        </div>
+        <Link
+          to="/donor/listings/new"
+          className="inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 font-semibold text-sm shadow-xs transition-colors shrink-0"
+        >
+          <span>+ Post Surplus Food</span>
+        </Link>
+      </div>
+
+      {/* Live Impact Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Available Now</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-emerald-900 mt-1.5">
+            {dashboardData?.availableListings ?? 0}
+          </p>
+          <span className="text-[11px] text-slate-400">Open for charity claims</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-amber-200 bg-amber-50/30 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Reserved</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-amber-900 mt-1.5">
+            {dashboardData?.reservedListings ?? 0}
+          </p>
+          <span className="text-[11px] text-amber-700/80">Awaiting charity pickup</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-blue-200 bg-blue-50/30 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Completed</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-blue-900 mt-1.5">
+            {dashboardData?.completedListings ?? 0}
+          </p>
+          <span className="text-[11px] text-blue-700/80">Successful handoffs</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Servings Rescued</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5">
+            {dashboardData?.totalServingsRescued ?? 0}
+          </p>
+          <span className="text-[11px] text-slate-400">Total meals/packs saved</span>
         </div>
       </div>
 
@@ -126,47 +168,59 @@ export const DonorDashboard = () => {
           </div>
         </div>
 
-        {/* Action Panel & Next Increments Preview */}
+        {/* Live Quick Actions */}
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs">
             <h3 className="text-sm font-bold text-slate-900 mb-3">Quick Actions</h3>
             <div className="space-y-2.5">
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between text-slate-400 cursor-not-allowed">
+              <Link
+                to="/donor/listings/new"
+                className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 flex items-center justify-between text-emerald-900 transition-colors"
+              >
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-200/60 flex items-center justify-center text-slate-400">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                     </svg>
                   </div>
-                  <span className="text-sm font-medium">Create Food Listing</span>
+                  <span className="text-sm font-semibold">Create Food Listing</span>
                 </div>
-                <span className="text-[11px] font-semibold bg-slate-200 text-slate-500 px-2 py-0.5 rounded-full">
-                  Upcoming
-                </span>
-              </div>
+                <span className="text-xs font-bold text-emerald-700">→</span>
+              </Link>
 
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between text-slate-400 cursor-not-allowed">
+              <Link
+                to="/donor/listings"
+                className="p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between text-slate-800 transition-colors"
+              >
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-200/60 flex items-center justify-center text-slate-400">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                     </svg>
                   </div>
-                  <span className="text-sm font-medium">Manage Listings</span>
+                  <span className="text-sm font-semibold">
+                    Manage My Listings ({dashboardData?.totalListings ?? 0})
+                  </span>
                 </div>
-                <span className="text-[11px] font-semibold bg-slate-200 text-slate-500 px-2 py-0.5 rounded-full">
-                  Upcoming
-                </span>
-              </div>
+                <span className="text-xs font-bold text-slate-500">→</span>
+              </Link>
+
+              <Link
+                to="/profile"
+                className="p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between text-slate-800 transition-colors"
+              >
+                <span className="text-sm font-medium">Update Pickup Address &amp; Coordinates</span>
+                <span className="text-xs font-bold text-slate-400">→</span>
+              </Link>
             </div>
           </div>
 
           <div className="bg-emerald-50 rounded-2xl border border-emerald-200/60 p-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1">
-              Rescue Network Readiness
+              Food Rescue Workflow
             </h4>
             <p className="text-xs text-emerald-800 leading-relaxed">
-              Your profile is authenticated and active. When food-listing features are released, your establishment will be ready to post surplus perishable items.
+              Post edible surplus items with a clear pickup deadline. Once a verified charity claims a listing, coordinate pickup and click <strong>Mark Completed</strong> to log the rescue.
             </p>
           </div>
         </div>

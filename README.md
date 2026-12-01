@@ -1,23 +1,20 @@
 # EcoBite: Surplus Food Rescue & Redistribution Network
 
 **Course:** IT342 - Systems Integration and Architecture 1  
-**Project Development Increment 2:** User Account Management and Password Recovery
+**Project Development Increment 3:** Core System Features Implementation (Food Listing Management & Food Claiming Module)  
 **Author:** Valendez, Denzel Bajenting  
-**Version:** 2.0 (Increment 2 Delivery)
+**Version:** 3.0 (Increment 3 Delivery)
 
 ---
 
 ## 1. Project Overview
 Commercial food establishments discard tons of edible surplus food daily, while local charitable organizations struggle to maintain consistent meal supplies. **EcoBite** is a web-based surplus food rescue platform connecting local businesses (restaurants, cafes, grocery stores) with verified charities, shelters, and food banks.
 
-Increment 1 establishes the foundational security, user management, and role-based access architecture. Increment 2 completes the account-management flow:
-- Secure multi-role user registration (Donors and Recipients).
-- Administrative verification gate for charity accounts (**FR-001.2**).
-- Stateless JWT sessions with token revocation on logout.
-- Dedicated dashboards with live database integration for all three system roles (**DONOR**, **RECIPIENT**, **ADMIN**).
-- Authenticated users can view and update only their own profile details.
-- Users can change their password; every existing session is invalidated afterward.
-- Users can request a single-use, time-limited password-reset link delivered through SMTP/Mailpit.
+Increment 1 established foundational security, user management, and RBAC; Increment 2 completed self-service profile management and password recovery; **Increment 3 delivers the core end-to-end food rescue workflow**:
+- **Surplus Food Listing Management (`FR-002.1`, `FR-002.2`):** Donors create, view, filter, edit, cancel, complete, and delete surplus food listings persisted in PostgreSQL (`listings` table) with strict pickup-deadline validation and automatic expiration handling.
+- **Food Claiming & Verification Gate (`FR-003.1`, `FR-003.2`, `FR-001.2`):** Approved Recipients browse a live feed of unexpired `AVAILABLE` food listings (with search, sorting, and Haversine distance badges) and atomically reserve a listing (`RESERVED`) with pessimistic database locking preventing double claims. Unverified Recipients remain strictly blocked (`403 Forbidden`) until Admin approval.
+- **Pickup Coordination & Platform Oversight:** Recipients track active/completed/canceled claims, view Donor pickup details with embedded OpenStreetMap pin & Google Maps directions links, and cancel reservations (releasing unexpired listings back to `AVAILABLE`). Admins monitor platform-wide rescue metrics and listings (`/admin/listings`).
+- **Preserved Increment 1 & 2 Capabilities:** Multi-role registration, Admin recipient verification, stateless JWT auth with logout revocation, self-only profile updates, password change with session invalidation, and SMTP/Mailpit forgot/reset password flow.
 
 ---
 
@@ -106,14 +103,17 @@ The bundled Docker Compose file also starts Mailpit, a local SMTP inbox. After r
 
 ---
 
-## 5. Seeded Administrator Account Explanation
+## 5. Seeded Test Accounts (One Per Role)
 Under Section 3.1 of the approved SRS (**FR-001.1**), public registration is restricted strictly to Donors and Recipients. System administrators cannot self-register through public endpoints to prevent privilege escalation.
 
-To facilitate initial platform operations and evaluation, an initial Admin account is automatically bootstrapped into PostgreSQL upon startup if no administrator currently exists:
-- **Email:** `admin@ecobite.org`
-- **Default Password:** `Admin123!` (defined in `ADMIN_PASSWORD` in `.env`)
-- **Hashing:** Encrypted using `BCryptPasswordEncoder` identically to public users.
-- **Login Flow:** Uses the standard `POST /api/auth/login` endpoint through Spring Security's `AuthenticationManager`.
+To facilitate immediate evaluation and testing across all roles (`SEED_DEMO_DATA=true` by default in `.env`), `AdminBootstrapService` and `DemoDataSeeder` idempotently bootstrap working test accounts (using BCrypt hashing and realistic Cebu City coordinates) plus initial active surplus food listings on an empty database:
+
+| Role | Email | Password | Status / Notes |
+|---|---|---|---|
+| **Admin** | `admin@ecobite.org` | `Admin123!` | System Administrator (`ADMIN_PASSWORD` in `backend/.env`) |
+| **Donor** | `donor@cebuharvest.com` | `Password123` | Verified Food Donor (*Cebu Harvest Bakery*) |
+| **Recipient (Approved)** | `charity@hopemission.org` | `Password123` | Admin-Verified Charity (*Hope Mission Food Bank*) — eligible to browse & claim |
+| **Recipient (Pending)** | `pending@newlifeshelter.org` | `Password123` | Unverified Charity (*New Life Community Shelter*) — for testing FR-001.2 gate |
 
 ---
 
@@ -179,6 +179,18 @@ Follow this 2-minute scenario to verify all Increment 1 requirements:
 | `GET` | `/api/admin/recipients` | `ADMIN` only | Lists recipients filtered by `status=pending\|approved\|all` |
 | `PATCH` | `/api/admin/recipients/{userId}/verify` | `ADMIN` only | Sets `is_verified=true` for designated recipient (404 if not Recipient) |
 | `PATCH` | `/api/admin/recipients/{userId}/revoke` | `ADMIN` only | Sets `is_verified=false` for designated recipient |
+| `GET` | `/api/admin/listings` | `ADMIN` only | Lists all platform food listings with optional `?status=` filter |
+| `POST` | `/api/listings` | `DONOR` only | Creates a new surplus food listing (`FR-002.1`, status `AVAILABLE`) |
+| `GET` | `/api/listings/my` | `DONOR` only | Lists the authenticated Donor's own listings with optional `?status=` filter |
+| `GET` | `/api/listings/available` | Verified `RECIPIENT` / `ADMIN` | Live feed of unexpired `AVAILABLE` listings with `?search=` & Haversine distance (`FR-003.1`) |
+| `GET` | `/api/listings/{listingId}` | Owner `DONOR` / Verified `RECIPIENT` / `ADMIN` | Retrieves a single food listing with ownership/visibility enforcement |
+| `PUT` | `/api/listings/{listingId}` | Owner `DONOR` only | Updates an `AVAILABLE` food listing |
+| `PATCH` | `/api/listings/{listingId}/complete` | Owner `DONOR` only | Marks a `RESERVED` listing and its active claim as `COMPLETED` (`FR-002.2`) |
+| `PATCH` | `/api/listings/{listingId}/cancel` | Owner `DONOR` / `ADMIN` | Marks an `AVAILABLE` or `RESERVED` listing (and active claim) as `CANCELED` (`FR-002.2`) |
+| `DELETE` | `/api/listings/{listingId}` | Owner `DONOR` only | Permanently deletes an unclaimed `AVAILABLE`, `CANCELED`, or `EXPIRED` listing |
+| `POST` | `/api/claims/{listingId}` | Verified `RECIPIENT` only | Atomically reserves an `AVAILABLE` listing (`RESERVED`) using pessimistic locking (`FR-003.2`, `FR-001.2`) |
+| `GET` | `/api/claims/my` | `RECIPIENT` only | Lists the authenticated Recipient's claims with Donor pickup details & optional `?status=` |
+| `PATCH` | `/api/claims/{claimId}/cancel` | Owner `RECIPIENT` only | Cancels a `RESERVED` claim and restores unexpired listing to `AVAILABLE` |
 
 ---
 
@@ -316,11 +328,8 @@ IT342-FinalProject/
 
 ---
 
-## 13. Scope Boundaries ("Not Yet Implemented")
-The following modules belong to future project increments and are intentionally excluded from Increment 2:
-- Food Listings module (creating, editing, and viewing surplus inventory).
-- Food Claiming module (reserving food donations).
-- Twilio API SMS notifications.
-- Google Maps directions and geolocation routing.
-- Impact analytics and reporting.
-- Email confirmation links.
+## 13. Scope Boundaries ("Not Yet Implemented — Targeted for Increment 4")
+The following external API modules belong to Project Development Increment 4:
+- Live Twilio API SMS alert dispatch to nearby recipients within 5km (`FR-004.1`) and SMS claim confirmations to donors (`FR-004.2`).
+- Live Google Maps JavaScript SDK & Directions API turn-by-turn route polyline integration (`FR-005.1`, `FR-005.2`; Increment 3 currently provides an embedded OpenStreetMap pickup pin and deep-link to Google Maps Directions).
+- Email confirmation links on new account registration.

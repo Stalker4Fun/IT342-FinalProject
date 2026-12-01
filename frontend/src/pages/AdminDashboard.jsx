@@ -90,15 +90,23 @@ export const AdminDashboard = () => {
           </p>
         </div>
 
-        <Link
-          to="/admin/recipients"
-          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <span>Manage All Recipients</span>
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-        </Link>
+        <div className="flex flex-wrap gap-2.5 self-start sm:self-auto">
+          <Link
+            to="/admin/listings"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-sm font-semibold transition-colors"
+          >
+            <span>Food Listings Oversight</span>
+          </Link>
+          <Link
+            to="/admin/recipients"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold shadow-xs transition-colors"
+          >
+            <span>Manage All Recipients</span>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -131,6 +139,30 @@ export const AdminDashboard = () => {
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Approved</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-emerald-900 mt-1.5">{stats?.approvedRecipients ?? 0}</p>
           <span className="text-[11px] text-emerald-700">Eligible to claim</span>
+        </div>
+      </div>
+
+      {/* Platform Food Rescue Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Listings</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1">{stats?.totalListings ?? 0}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Available Now</p>
+          <p className="text-2xl font-extrabold text-emerald-800 mt-1">{stats?.availableListings ?? 0}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-amber-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Reserved</p>
+          <p className="text-2xl font-extrabold text-amber-900 mt-1">{stats?.reservedListings ?? 0}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-blue-200/80 shadow-2xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">Completed</p>
+          <p className="text-2xl font-extrabold text-blue-900 mt-1">{stats?.completedListings ?? 0}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-purple-200/80 shadow-2xs col-span-2 lg:col-span-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-purple-600">Servings Rescued</p>
+          <p className="text-2xl font-extrabold text-purple-900 mt-1">{stats?.totalServingsRescued ?? 0}</p>
         </div>
       </div>
 

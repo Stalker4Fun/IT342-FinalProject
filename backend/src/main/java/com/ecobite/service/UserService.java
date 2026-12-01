@@ -1,6 +1,8 @@
 package com.ecobite.service;
 
 import com.ecobite.dto.*;
+import com.ecobite.entity.ClaimStatus;
+import com.ecobite.entity.ListingStatus;
 import com.ecobite.entity.PasswordResetToken;
 import com.ecobite.entity.Role;
 import com.ecobite.entity.User;
@@ -8,6 +10,8 @@ import com.ecobite.exception.DuplicateEmailException;
 import com.ecobite.exception.FieldValidationException;
 import com.ecobite.exception.InvalidRequestException;
 import com.ecobite.exception.ResourceNotFoundException;
+import com.ecobite.repository.FoodClaimRepository;
+import com.ecobite.repository.FoodListingRepository;
 import com.ecobite.repository.UserRepository;
 import com.ecobite.repository.PasswordResetTokenRepository;
 import com.ecobite.security.CustomUserDetails;
@@ -48,6 +52,8 @@ public class UserService {
     private final TokenRevocationService tokenRevocationService;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordResetEmailService passwordResetEmailService;
+    private final FoodListingRepository foodListingRepository;
+    private final FoodClaimRepository foodClaimRepository;
     private final long resetTokenExpirationMinutes;
 
     public UserService(UserRepository userRepository,
@@ -57,6 +63,8 @@ public class UserService {
                        TokenRevocationService tokenRevocationService,
                        PasswordResetTokenRepository passwordResetTokenRepository,
                        PasswordResetEmailService passwordResetEmailService,
+                       FoodListingRepository foodListingRepository,
+                       FoodClaimRepository foodClaimRepository,
                        @Value("${ecobite.reset-token.expiration-minutes:15}") long resetTokenExpirationMinutes) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -65,6 +73,8 @@ public class UserService {
         this.tokenRevocationService = tokenRevocationService;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordResetEmailService = passwordResetEmailService;
+        this.foodListingRepository = foodListingRepository;
+        this.foodClaimRepository = foodClaimRepository;
         this.resetTokenExpirationMinutes = resetTokenExpirationMinutes;
     }
 
@@ -334,10 +344,21 @@ public class UserService {
         User user = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         String status = user.isVerified() ? "ACTIVE" : "PENDING";
+        Long donorId = user.getUserId();
+        long totalListings = foodListingRepository.countByDonorUserId(donorId);
+        long availableListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.AVAILABLE);
+        long reservedListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.RESERVED);
+        long completedListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.COMPLETED);
+        long totalServingsRescued = foodListingRepository.sumQuantityByDonorUserIdAndStatus(donorId, ListingStatus.COMPLETED);
         return new DashboardDonorResponse(
                 "Welcome to the Donor Portal, " + user.getName() + "!",
                 UserResponse.fromEntity(user),
-                status
+                status,
+                totalListings,
+                availableListings,
+                reservedListings,
+                completedListings,
+                totalServingsRescued
         );
     }
 
@@ -346,13 +367,24 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         String status = user.isVerified() ? "APPROVED" : "PENDING_APPROVAL";
         String message = user.isVerified()
-                ? "Your recipient account is approved. You can claim surplus food listings."
+                ? "Your recipient account is approved. You can browse and claim active surplus food listings."
                 : "Awaiting admin approval. You can't claim food until your account is approved.";
+        Long recipientId = user.getUserId();
+        long availableListingsCount = user.isVerified()
+                ? foodListingRepository.countByStatusAndPickupDeadlineAfter(ListingStatus.AVAILABLE, Instant.now())
+                : 0L;
+        long activeClaimsCount = foodClaimRepository.countByRecipientUserIdAndStatus(recipientId, ClaimStatus.RESERVED);
+        long completedClaimsCount = foodClaimRepository.countByRecipientUserIdAndStatus(recipientId, ClaimStatus.COMPLETED);
+        long totalServingsReceived = foodClaimRepository.sumClaimedQuantityByRecipientUserIdAndStatus(recipientId, ClaimStatus.COMPLETED);
         return new DashboardRecipientResponse(
                 message,
                 UserResponse.fromEntity(user),
                 user.isVerified(),
-                status
+                status,
+                availableListingsCount,
+                activeClaimsCount,
+                completedClaimsCount,
+                totalServingsReceived
         );
     }
 
@@ -362,13 +394,25 @@ public class UserService {
         long totalRecipients = userRepository.countByRole(Role.RECIPIENT);
         long pendingRecipients = userRepository.countByRoleAndIsVerified(Role.RECIPIENT, false);
         long approvedRecipients = userRepository.countByRoleAndIsVerified(Role.RECIPIENT, true);
+        long totalListings = foodListingRepository.count();
+        long availableListings = foodListingRepository.countByStatusAndPickupDeadlineAfter(ListingStatus.AVAILABLE, Instant.now());
+        long reservedListings = foodListingRepository.countByStatus(ListingStatus.RESERVED);
+        long completedListings = foodListingRepository.countByStatus(ListingStatus.COMPLETED);
+        long totalClaims = foodClaimRepository.count();
+        long totalServingsRescued = foodListingRepository.sumQuantityByStatus(ListingStatus.COMPLETED);
 
         return new DashboardAdminResponse(
                 totalUsers,
                 totalDonors,
                 totalRecipients,
                 pendingRecipients,
-                approvedRecipients
+                approvedRecipients,
+                totalListings,
+                availableListings,
+                reservedListings,
+                completedListings,
+                totalClaims,
+                totalServingsRescued
         );
     }
 

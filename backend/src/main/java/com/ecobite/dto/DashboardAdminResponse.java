@@ -5,6 +5,12 @@ public record DashboardAdminResponse(
         long totalDonors,
         long totalRecipients,
         long pendingRecipients,
-        long approvedRecipients
+        long approvedRecipients,
+        long totalListings,
+        long availableListings,
+        long reservedListings,
+        long completedListings,
+        long totalClaims,
+        long totalServingsRescued
 ) {
 }

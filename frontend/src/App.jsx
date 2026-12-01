@@ -6,9 +6,14 @@ import { ProtectedRoute, RoleRoute, PublicOnlyRoute } from './components/Protect
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DonorDashboard } from './pages/DonorDashboard';
+import { DonorListingsPage } from './pages/DonorListingsPage';
+import { DonorCreateListingPage } from './pages/DonorCreateListingPage';
 import { RecipientDashboard } from './pages/RecipientDashboard';
+import { RecipientBrowseListingsPage } from './pages/RecipientBrowseListingsPage';
+import { RecipientClaimsPage } from './pages/RecipientClaimsPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { AdminRecipientsPage } from './pages/AdminRecipientsPage';
+import { AdminListingsPage } from './pages/AdminListingsPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -90,6 +95,22 @@ function App() {
                   </RoleRoute>
                 }
               />
+              <Route
+                path="/donor/listings"
+                element={
+                  <RoleRoute allowedRoles="DONOR">
+                    <DonorListingsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/donor/listings/new"
+                element={
+                  <RoleRoute allowedRoles="DONOR">
+                    <DonorCreateListingPage />
+                  </RoleRoute>
+                }
+              />
 
               {/* Recipient routes */}
               <Route
@@ -97,6 +118,22 @@ function App() {
                 element={
                   <RoleRoute allowedRoles="RECIPIENT">
                     <RecipientDashboard />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/recipient/listings"
+                element={
+                  <RoleRoute allowedRoles="RECIPIENT">
+                    <RecipientBrowseListingsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/recipient/claims"
+                element={
+                  <RoleRoute allowedRoles="RECIPIENT">
+                    <RecipientClaimsPage />
                   </RoleRoute>
                 }
               />
@@ -115,6 +152,14 @@ function App() {
                 element={
                   <RoleRoute allowedRoles="ADMIN">
                     <AdminRecipientsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/listings"
+                element={
+                  <RoleRoute allowedRoles="ADMIN">
+                    <AdminListingsPage />
                   </RoleRoute>
                 }
               />
