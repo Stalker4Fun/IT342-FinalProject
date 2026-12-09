@@ -101,6 +101,24 @@ docker compose up -d
 ### 4.4. Local Password-Reset Email
 The bundled Docker Compose file also starts Mailpit, a local SMTP inbox. After requesting a password reset, open `http://localhost:8025` to view the email and follow its reset link. Mailpit is intended for local development only; configure a real SMTP provider before deployment.
 
+### 4.5. Running Backend Automated Tests
+The backend includes Spring Boot + MockMvc integration and hardening tests (`Increment3CoreFeaturesIntegrationTest` and `HardeningCoreFeaturesIntegrationTest`) running against an isolated in-memory H2 database (`application-test.yml`), so no external PostgreSQL or SMTP server is required to run them.
+
+1. Navigate to the `backend` folder:
+   ```bash
+   cd backend
+   ```
+2. Run the Maven test suite:
+   - **Windows (PowerShell / Command Prompt):**
+     ```powershell
+     .\mvnw.cmd test
+     ```
+   - **macOS / Linux:**
+     ```bash
+     ./mvnw test
+     ```
+3. All tests cover core listing & claiming workflows, Bean Validation (`400`), unauthenticated access (`401`), RBAC & cross-user IDOR protection (`403`), double-claim & expiration conflicts (`409`), pagination, DTO safety, and graceful external integration failure handling (mocked SMTP & Twilio timeouts/errors).
+
 ---
 
 ## 5. Seeded Test Accounts (One Per Role)
