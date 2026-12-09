@@ -97,32 +97,38 @@ export const getListingStatusMeta = (status) => {
     case 'AVAILABLE':
       return {
         label: 'Available',
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        dotClass: 'bg-emerald-500',
       };
     case 'RESERVED':
       return {
         label: 'Reserved',
-        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        dotClass: 'bg-amber-500',
       };
     case 'COMPLETED':
       return {
         label: 'Completed',
-        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+        badgeClass: 'bg-teal-50 text-teal-800 border-teal-200/80',
+        dotClass: 'bg-teal-500',
       };
     case 'CANCELED':
       return {
         label: 'Canceled',
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        dotClass: 'bg-rose-500',
       };
     case 'EXPIRED':
       return {
         label: 'Expired',
-        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
+        dotClass: 'bg-slate-400',
       };
     default:
       return {
         label: status || 'Unknown',
-        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
+        dotClass: 'bg-slate-400',
       };
   }
 };
@@ -132,22 +138,26 @@ export const getClaimStatusMeta = (status) => {
     case 'RESERVED':
       return {
         label: 'Reserved for Pickup',
-        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        dotClass: 'bg-amber-500',
       };
     case 'COMPLETED':
       return {
         label: 'Pickup Completed',
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        dotClass: 'bg-emerald-500',
       };
     case 'CANCELED':
       return {
         label: 'Canceled',
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        dotClass: 'bg-rose-500',
       };
     default:
       return {
         label: status || 'Unknown',
-        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
+        dotClass: 'bg-slate-400',
       };
   }
 };
