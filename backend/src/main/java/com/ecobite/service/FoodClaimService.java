@@ -15,6 +15,8 @@ import com.ecobite.repository.FoodClaimRepository;
 import com.ecobite.repository.FoodListingRepository;
 import com.ecobite.repository.UserRepository;
 import com.ecobite.security.CustomUserDetails;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,19 +30,23 @@ import java.util.Locale;
 @Service
 public class FoodClaimService {
 
+    private static final Logger log = LoggerFactory.getLogger(FoodClaimService.class);
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
 
     private final FoodListingRepository foodListingRepository;
     private final FoodClaimRepository foodClaimRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public FoodClaimService(FoodListingRepository foodListingRepository,
                             FoodClaimRepository foodClaimRepository,
-                            UserRepository userRepository) {
+                            UserRepository userRepository,
+                            NotificationService notificationService) {
         this.foodListingRepository = foodListingRepository;
         this.foodClaimRepository = foodClaimRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -87,6 +93,13 @@ public class FoodClaimService {
 
         FoodClaim claim = new FoodClaim(listing, recipient);
         FoodClaim savedClaim = foodClaimRepository.save(claim);
+
+        try {
+            notificationService.onListingClaimed(savedClaim);
+        } catch (RuntimeException ex) {
+            log.error("Notification dispatch failed for claim #{}; continuing gracefully: {}",
+                    savedClaim.getClaimId(), ex.getMessage(), ex);
+        }
 
         Double distanceKm = FoodListingService.calculateDistanceKm(recipient, listing.getDonor());
         return ClaimResponse.fromEntity(savedClaim, distanceKm);

@@ -84,7 +84,12 @@ public class FoodListingService {
         );
 
         FoodListing saved = foodListingRepository.save(listing);
-        notificationService.onListingCreated(saved);
+        try {
+            notificationService.onListingCreated(saved);
+        } catch (RuntimeException ex) {
+            log.error("Notification dispatch failed for newly created listing #{}; continuing gracefully: {}",
+                    saved.getListingId(), ex.getMessage(), ex);
+        }
         return ListingResponse.fromEntity(saved, null, null);
     }
 

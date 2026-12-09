@@ -38,8 +38,11 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final FoodListingRepository foodListingRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${ecobite.seed.demo-data:true}")
+    @Value("${ecobite.seed.demo-data:false}")
     private boolean seedDemoData;
+
+    @Value("${ecobite.seed.demo-password:Password123}")
+    private String demoPassword;
 
     public DemoDataSeeder(UserRepository userRepository,
                           FoodListingRepository foodListingRepository,
@@ -55,12 +58,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         if (!seedDemoData) {
             return;
         }
+        String effectivePassword = (demoPassword != null && !demoPassword.isBlank())
+                ? demoPassword.trim()
+                : DEMO_TEST_PASSWORD;
 
         User donor = userRepository.findByEmailIgnoreCase(DEMO_DONOR_EMAIL).orElseGet(() -> {
             User created = new User(
                     "Cebu Harvest Bakery",
                     DEMO_DONOR_EMAIL,
-                    passwordEncoder.encode(DEMO_TEST_PASSWORD),
+                    passwordEncoder.encode(effectivePassword),
                     Role.DONOR,
                     "+639171234567",
                     "123 Mango Ave, Cebu City",
@@ -76,7 +82,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             User recipient = new User(
                     "Hope Mission Food Bank",
                     DEMO_RECIPIENT_EMAIL,
-                    passwordEncoder.encode(DEMO_TEST_PASSWORD),
+                    passwordEncoder.encode(effectivePassword),
                     Role.RECIPIENT,
                     "+639189876543",
                     "456 Osmena Blvd, Cebu City",
@@ -92,7 +98,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             User pendingRecipient = new User(
                     "New Life Community Shelter",
                     DEMO_PENDING_RECIPIENT_EMAIL,
-                    passwordEncoder.encode(DEMO_TEST_PASSWORD),
+                    passwordEncoder.encode(effectivePassword),
                     Role.RECIPIENT,
                     "+639195550123",
                     "789 Colon St, Cebu City",
