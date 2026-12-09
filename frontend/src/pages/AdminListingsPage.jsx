@@ -1,25 +1,38 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
-import { formatDateTime, getApiError, getListingStatusMeta } from '../utils/formatters';
+import { extractPageData, formatDateTime, getApiError, getListingStatusMeta } from '../utils/formatters';
 
 const STATUS_FILTERS = ['ALL', 'AVAILABLE', 'RESERVED', 'COMPLETED', 'CANCELED', 'EXPIRED'];
+const PAGE_SIZE = 20;
 
 export const AdminListingsPage = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(0);
+  const [pageMeta, setPageMeta] = useState({ totalPages: 0, totalElements: 0, first: true, last: true });
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState(null);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
 
-  const fetchListings = async (status) => {
+  const fetchListings = async (status, targetPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const query = status && status !== 'ALL' ? `?status=${status}` : '';
-      const res = await api.get(`/api/admin/listings${query}`);
-      setListings(res.data);
+      const params = new URLSearchParams({ page: String(targetPage), size: String(PAGE_SIZE) });
+      if (status && status !== 'ALL') {
+        params.set('status', status);
+      }
+      const res = await api.get(`/api/admin/listings?${params.toString()}`);
+      const pageData = extractPageData(res.data);
+      setListings(pageData.content);
+      setPageMeta({
+        totalPages: pageData.totalPages,
+        totalElements: pageData.totalElements,
+        first: pageData.first,
+        last: pageData.last,
+      });
     } catch (err) {
       setError(getApiError(err, 'Failed to fetch platform food listings.').message);
     } finally {
@@ -28,8 +41,9 @@ export const AdminListingsPage = () => {
   };
 
   useEffect(() => {
-    fetchListings(statusFilter);
-  }, [statusFilter]);
+    fetchListings(statusFilter, page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, page]);
 
   const handleAdminCancel = async (listing) => {
     if (!window.confirm(`Cancel listing "${listing.title}" posted by ${listing.donorName}?`)) {
@@ -63,8 +77,11 @@ export const AdminListingsPage = () => {
       )}
 
       {error && (
-        <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
-          {error}
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between">
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="text-rose-700 font-bold ml-4" aria-label="Dismiss error">
+            ×
+          </button>
         </div>
       )}
 
@@ -98,7 +115,10 @@ export const AdminListingsPage = () => {
           <button
             key={status}
             type="button"
-            onClick={() => setStatusFilter(status)}
+            onClick={() => {
+              setPage(0);
+              setStatusFilter(status);
+            }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               statusFilter === status
                 ? 'bg-purple-600 text-white shadow-xs'
@@ -192,6 +212,31 @@ export const AdminListingsPage = () => {
           </div>
         )}
       </div>
+      {pageMeta.totalPages > 1 && (
+        <div className="flex items-center justify-between pt-1">
+          <p className="text-xs text-slate-500">
+            Page {page + 1} of {pageMeta.totalPages} ({pageMeta.totalElements} listings)
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pageMeta.first || loading}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={pageMeta.last || loading}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

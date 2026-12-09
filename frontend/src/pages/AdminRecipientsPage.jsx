@@ -1,44 +1,64 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { extractPageData, getApiError } from '../utils/formatters';
+
+const PAGE_SIZE = 20;
 
 export const AdminRecipientsPage = () => {
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'all'
+  const [page, setPage] = useState(0);
+  const [pageMeta, setPageMeta] = useState({ totalPages: 0, totalElements: 0, first: true, last: true });
   const [recipients, setRecipients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionUserId, setActionUserId] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
 
-  const fetchRecipients = async (status) => {
+  const fetchRecipients = async (status, targetPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get(`/api/admin/recipients?status=${status}`);
-      setRecipients(res.data);
-    } catch {
-      setError('Failed to fetch recipients from server.');
+      const params = new URLSearchParams({
+        status,
+        page: String(targetPage),
+        size: String(PAGE_SIZE),
+      });
+      const res = await api.get(`/api/admin/recipients?${params.toString()}`);
+      const pageData = extractPageData(res.data);
+      setRecipients(pageData.content);
+      setPageMeta({
+        totalPages: pageData.totalPages,
+        totalElements: pageData.totalElements,
+        first: pageData.first,
+        last: pageData.last,
+      });
+    } catch (err) {
+      setError(getApiError(err, 'Failed to fetch recipients from server.').message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRecipients(activeTab);
-  }, [activeTab]);
+    fetchRecipients(activeTab, page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, page]);
 
   const handleVerify = async (userId, name) => {
     if (!window.confirm(`Approve charity "${name}" for surplus food claiming?`)) {
       return;
     }
     setActionUserId(userId);
+    setActionError('');
     try {
       await api.patch(`/api/admin/recipients/${userId}/verify`);
       setToastMessage(`Charity "${name}" approved successfully.`);
       setTimeout(() => setToastMessage(''), 4000);
-      await fetchRecipients(activeTab);
-    } catch {
-      alert('Failed to approve charity.');
+      await fetchRecipients(activeTab, page);
+    } catch (err) {
+      setActionError(getApiError(err, 'Failed to approve charity.').message);
     } finally {
       setActionUserId(null);
     }
@@ -49,13 +69,14 @@ export const AdminRecipientsPage = () => {
       return;
     }
     setActionUserId(userId);
+    setActionError('');
     try {
       await api.patch(`/api/admin/recipients/${userId}/revoke`);
       setToastMessage(`Charity "${name}" approval revoked.`);
       setTimeout(() => setToastMessage(''), 4000);
-      await fetchRecipients(activeTab);
-    } catch {
-      alert('Failed to revoke charity approval.');
+      await fetchRecipients(activeTab, page);
+    } catch (err) {
+      setActionError(getApiError(err, 'Failed to revoke charity approval.').message);
     } finally {
       setActionUserId(null);
     }
@@ -65,9 +86,18 @@ export const AdminRecipientsPage = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
           <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage('')} className="text-emerald-700 font-bold ml-4">
+          <button onClick={() => setToastMessage('')} className="text-emerald-700 font-bold ml-4" aria-label="Dismiss message">
+            ×
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between shadow-xs">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError('')} className="text-rose-700 font-bold ml-4" aria-label="Dismiss error">
             ×
           </button>
         </div>
@@ -100,7 +130,10 @@ export const AdminRecipientsPage = () => {
       {/* Tabs */}
       <div className="flex border-b border-slate-200 space-x-6 text-sm">
         <button
-          onClick={() => setActiveTab('pending')}
+          onClick={() => {
+            setPage(0);
+            setActiveTab('pending');
+          }}
           className={`pb-3 font-semibold transition-colors relative ${
             activeTab === 'pending'
               ? 'text-purple-700 border-b-2 border-purple-600'
@@ -111,7 +144,10 @@ export const AdminRecipientsPage = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('approved')}
+          onClick={() => {
+            setPage(0);
+            setActiveTab('approved');
+          }}
           className={`pb-3 font-semibold transition-colors relative ${
             activeTab === 'approved'
               ? 'text-purple-700 border-b-2 border-purple-600'
@@ -122,7 +158,10 @@ export const AdminRecipientsPage = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('all')}
+          onClick={() => {
+            setPage(0);
+            setActiveTab('all');
+          }}
           className={`pb-3 font-semibold transition-colors relative ${
             activeTab === 'all'
               ? 'text-purple-700 border-b-2 border-purple-600'
@@ -211,6 +250,31 @@ export const AdminRecipientsPage = () => {
           </div>
         )}
       </div>
+      {pageMeta.totalPages > 1 && (
+        <div className="flex items-center justify-between pt-1">
+          <p className="text-xs text-slate-500">
+            Page {page + 1} of {pageMeta.totalPages} ({pageMeta.totalElements} recipients)
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pageMeta.first || loading}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={pageMeta.last || loading}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

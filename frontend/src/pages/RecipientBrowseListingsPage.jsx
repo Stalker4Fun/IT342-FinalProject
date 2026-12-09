@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import {
+  extractPageData,
   formatDateTime,
   formatRelativeDeadline,
   getApiError,
@@ -10,10 +11,15 @@ import {
   getPickupMapEmbedUrl,
 } from '../utils/formatters';
 
+const PAGE_SIZE = 12;
+
 export const RecipientBrowseListingsPage = () => {
   const { user, refreshUser } = useAuth();
   const [listings, setListings] = useState([]);
+  const [page, setPage] = useState(0);
+  const [pageMeta, setPageMeta] = useState({ totalPages: 0, totalElements: 0, first: true, last: true });
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [sortBy, setSortBy] = useState('deadline'); // 'deadline' | 'distance' | 'quantity'
   const [loading, setLoading] = useState(true);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
@@ -23,7 +29,7 @@ export const RecipientBrowseListingsPage = () => {
 
   const isVerified = Boolean(user?.isVerified);
 
-  const fetchAvailable = async (queryText = search) => {
+  const fetchAvailable = async (queryText = submittedSearch, targetPage = page) => {
     if (!isVerified) {
       setLoading(false);
       return;
@@ -31,9 +37,19 @@ export const RecipientBrowseListingsPage = () => {
     setLoading(true);
     setError('');
     try {
-      const params = queryText.trim() ? `?search=${encodeURIComponent(queryText.trim())}` : '';
-      const res = await api.get(`/api/listings/available${params}`);
-      setListings(res.data);
+      const params = new URLSearchParams({ page: String(targetPage), size: String(PAGE_SIZE) });
+      if (queryText.trim()) {
+        params.set('search', queryText.trim());
+      }
+      const res = await api.get(`/api/listings/available?${params.toString()}`);
+      const pageData = extractPageData(res.data);
+      setListings(pageData.content);
+      setPageMeta({
+        totalPages: pageData.totalPages,
+        totalElements: pageData.totalElements,
+        first: pageData.first,
+        last: pageData.last,
+      });
     } catch (err) {
       setError(getApiError(err, 'Unable to load available food listings.').message);
     } finally {
@@ -42,13 +58,19 @@ export const RecipientBrowseListingsPage = () => {
   };
 
   useEffect(() => {
-    fetchAvailable('');
+    fetchAvailable(submittedSearch, page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isVerified]);
+  }, [isVerified, submittedSearch, page]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
-    fetchAvailable(search);
+    const trimmed = search.trim();
+    if (page === 0 && trimmed === submittedSearch) {
+      fetchAvailable(trimmed, 0);
+    } else {
+      setPage(0);
+      setSubmittedSearch(trimmed);
+    }
   };
 
   const handleRefreshVerification = async () => {
@@ -178,20 +200,28 @@ export const RecipientBrowseListingsPage = () => {
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2.5 pt-1">
-                  <a
-                    href={getGoogleMapsDirectionsUrl(
-                      claimedSuccess.donorLatitude,
-                      claimedSuccess.donorLongitude,
-                      claimedSuccess.donorAddress,
-                      user?.latitude,
-                      user?.longitude
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                  >
-                    Get Directions (Google Maps) ↗
-                  </a>
+                  {getGoogleMapsDirectionsUrl(
+                    claimedSuccess.donorLatitude,
+                    claimedSuccess.donorLongitude,
+                    claimedSuccess.donorAddress,
+                    user?.latitude,
+                    user?.longitude
+                  ) && (
+                    <a
+                      href={getGoogleMapsDirectionsUrl(
+                        claimedSuccess.donorLatitude,
+                        claimedSuccess.donorLongitude,
+                        claimedSuccess.donorAddress,
+                        user?.latitude,
+                        user?.longitude
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                    >
+                      Get Directions (Google Maps) ↗
+                    </a>
+                  )}
                   <Link
                     to="/recipient/claims"
                     className="px-4 py-2 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-100/60 text-emerald-900 text-xs font-semibold transition-colors"
@@ -205,7 +235,7 @@ export const RecipientBrowseListingsPage = () => {
                 claimedSuccess.donorLatitude,
                 claimedSuccess.donorLongitude,
                 claimedSuccess.donorAddress
-              ) && (
+              ) ? (
                 <div className="rounded-xl overflow-hidden border border-emerald-200 bg-white h-48">
                   <iframe
                     title={`Donor pickup location map for ${claimedSuccess.donorName}`}
@@ -216,7 +246,12 @@ export const RecipientBrowseListingsPage = () => {
                     )}
                     className="w-full h-full border-0"
                     loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
                   />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-emerald-300 bg-white/80 p-4 text-center text-xs text-emerald-900">
+                  Map preview unavailable. Use the pickup address above or Google Maps Directions for routing.
                 </div>
               )}
             </div>
@@ -253,9 +288,10 @@ export const RecipientBrowseListingsPage = () => {
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
+                disabled={loading}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 transition-colors"
               >
-                Search
+                {loading ? 'Searching...' : 'Search'}
               </button>
             </div>
 
@@ -290,12 +326,13 @@ export const RecipientBrowseListingsPage = () => {
                   ? 'Try clearing your search filter or check back shortly for newly posted donations.'
                   : 'All current listings have been claimed or expired. Check back soon!'}
               </p>
-              {search && (
+              {submittedSearch && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch('');
-                    fetchAvailable('');
+                    setPage(0);
+                    setSubmittedSearch('');
                   }}
                   className="mt-4 px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-700"
                 >
@@ -304,6 +341,7 @@ export const RecipientBrowseListingsPage = () => {
               )}
             </div>
           ) : (
+            <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {sortedListings.map((listing) => (
                 <article
@@ -354,6 +392,32 @@ export const RecipientBrowseListingsPage = () => {
                 </article>
               ))}
             </div>
+            {pageMeta.totalPages > 1 && (
+              <div className="flex items-center justify-between pt-2">
+                <p className="text-xs text-slate-500">
+                  Page {page + 1} of {pageMeta.totalPages} ({pageMeta.totalElements} available listings)
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={pageMeta.first || loading}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pageMeta.last || loading}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+            </>
           )}
         </>
       )}

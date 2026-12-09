@@ -11,7 +11,7 @@ export const NotFoundPage = () => {
         </div>
         <h1 className="text-2xl font-bold text-slate-900">404 - Page Not Found</h1>
         <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-          The page you requested could not be found or does not exist in Increment 1.
+          The page you requested could not be found or may have been moved.
         </p>
         <div className="mt-6">
           <Link

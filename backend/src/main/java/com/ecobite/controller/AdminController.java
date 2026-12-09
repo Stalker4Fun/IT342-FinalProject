@@ -5,11 +5,13 @@ import com.ecobite.dto.ListingResponse;
 import com.ecobite.dto.UserResponse;
 import com.ecobite.service.FoodListingService;
 import com.ecobite.service.UserService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -31,15 +33,18 @@ public class AdminController {
     }
 
     @GetMapping("/listings")
-    public ResponseEntity<List<ListingResponse>> getAllListings(
-            @RequestParam(value = "status", required = false) String status) {
-        return ResponseEntity.ok(foodListingService.getAllListingsForAdmin(status));
+    public ResponseEntity<Page<ListingResponse>> getAllListings(
+            @RequestParam(value = "status", required = false) String status,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(foodListingService.getAllListingsForAdmin(status, pageable));
     }
 
     @GetMapping("/recipients")
-    public ResponseEntity<List<UserResponse>> getRecipients(@RequestParam(value = "status", defaultValue = "all") String status) {
-        List<UserResponse> list = userService.getRecipients(status);
-        return ResponseEntity.ok(list);
+    public ResponseEntity<Page<UserResponse>> getRecipients(
+            @RequestParam(value = "status", defaultValue = "all") String status,
+            @PageableDefault(size = 20, sort = "userId", direction = Sort.Direction.ASC) Pageable pageable) {
+        Page<UserResponse> page = userService.getRecipients(status, pageable);
+        return ResponseEntity.ok(page);
     }
 
     @PatchMapping("/recipients/{userId}/verify")

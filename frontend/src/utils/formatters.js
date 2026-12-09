@@ -47,8 +47,46 @@ export const fromDateTimeLocalValue = (localValue) => {
   return parsed.toISOString();
 };
 
+export const extractPageData = (data) => {
+  if (Array.isArray(data)) {
+    return {
+      content: data,
+      page: 0,
+      totalPages: data.length > 0 ? 1 : 0,
+      totalElements: data.length,
+      first: true,
+      last: true,
+    };
+  }
+  const content = Array.isArray(data?.content) ? data.content : [];
+  const meta = data?.page || data || {};
+  const page = typeof meta.number === 'number' ? meta.number : 0;
+  const totalPages = typeof meta.totalPages === 'number' ? meta.totalPages : (content.length > 0 ? 1 : 0);
+  const totalElements = typeof meta.totalElements === 'number' ? meta.totalElements : content.length;
+  return {
+    content,
+    page,
+    totalPages,
+    totalElements,
+    first: typeof data?.first === 'boolean' ? data.first : page <= 0,
+    last: typeof data?.last === 'boolean' ? data.last : totalPages === 0 || page >= totalPages - 1,
+  };
+};
+
 export const getApiError = (error, fallback = 'An unexpected error occurred. Please try again.') => {
-  const data = error?.response?.data;
+  if (error?.code === 'ECONNABORTED') {
+    return {
+      message: 'The request timed out. Please check your connection and try again.',
+      fieldErrors: {},
+    };
+  }
+  if (!error?.response) {
+    return {
+      message: 'Unable to reach the EcoBite server. Please check your connection and try again.',
+      fieldErrors: {},
+    };
+  }
+  const data = error.response.data;
   const fieldErrors = data?.fieldErrors || {};
   const message = data?.message || Object.values(fieldErrors)[0] || fallback;
   return { message, fieldErrors };
@@ -115,17 +153,40 @@ export const getClaimStatusMeta = (status) => {
 };
 
 export const getGoogleMapsDirectionsUrl = (donorLat, donorLng, donorAddress, recipientLat, recipientLng) => {
-  const destination =
-    donorLat != null && donorLng != null
-      ? `${donorLat},${donorLng}`
-      : encodeURIComponent(donorAddress || '');
-  const originParam =
-    recipientLat != null && recipientLng != null ? `&origin=${recipientLat},${recipientLng}` : '';
+  const hasDonorCoords =
+    typeof donorLat === 'number' &&
+    typeof donorLng === 'number' &&
+    Number.isFinite(donorLat) &&
+    Number.isFinite(donorLng);
+  const trimmedAddress = typeof donorAddress === 'string' ? donorAddress.trim() : '';
+  if (!hasDonorCoords && !trimmedAddress) {
+    return null;
+  }
+  const destination = hasDonorCoords
+    ? `${donorLat},${donorLng}`
+    : encodeURIComponent(trimmedAddress);
+  const hasRecipientCoords =
+    typeof recipientLat === 'number' &&
+    typeof recipientLng === 'number' &&
+    Number.isFinite(recipientLat) &&
+    Number.isFinite(recipientLng);
+  const originParam = hasRecipientCoords ? `&origin=${recipientLat},${recipientLng}` : '';
   return `https://www.google.com/maps/dir/?api=1&destination=${destination}${originParam}&travelmode=driving`;
 };
 
 export const getOpenStreetMapEmbedUrl = (lat, lng) => {
-  if (lat == null || lng == null) return null;
+  if (
+    typeof lat !== 'number' ||
+    typeof lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
   const delta = 0.006;
   const left = (lng - delta).toFixed(5);
   const bottom = (lat - delta).toFixed(5);

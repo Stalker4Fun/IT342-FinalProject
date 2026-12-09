@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { extractPageData, getApiError } from '../utils/formatters';
 
 export const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -8,18 +9,20 @@ export const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
 
   const loadData = async () => {
+    setError('');
     try {
       const [statsRes, pendingRes] = await Promise.all([
         api.get('/api/admin/dashboard'),
-        api.get('/api/admin/recipients?status=pending'),
+        api.get('/api/admin/recipients?status=pending&size=20'),
       ]);
       setStats(statsRes.data);
-      setPendingRecipients(pendingRes.data);
-    } catch {
-      setError('Failed to fetch administrator statistics.');
+      setPendingRecipients(extractPageData(pendingRes.data).content);
+    } catch (err) {
+      setError(getApiError(err, 'Failed to fetch administrator statistics.').message);
     } finally {
       setLoading(false);
     }
@@ -30,14 +33,18 @@ export const AdminDashboard = () => {
   }, []);
 
   const handleApprove = async (userId, orgName) => {
+    if (!window.confirm(`Approve charity "${orgName}" for surplus food claiming?`)) {
+      return;
+    }
     setActionLoading(userId);
+    setActionError('');
     try {
       await api.patch(`/api/admin/recipients/${userId}/verify`);
       setToastMessage(`Successfully approved charity "${orgName}"!`);
       setTimeout(() => setToastMessage(''), 4000);
       await loadData();
-    } catch {
-      alert('Failed to approve charity. Please try again.');
+    } catch (err) {
+      setActionError(getApiError(err, 'Failed to approve charity. Please try again.').message);
     } finally {
       setActionLoading(null);
     }
@@ -57,8 +64,18 @@ export const AdminDashboard = () => {
   if (error) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
-          {error}
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              loadData();
+            }}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -68,9 +85,18 @@ export const AdminDashboard = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Toast message */}
       {toastMessage && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
           <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage('')} className="text-emerald-700 font-bold ml-4">
+          <button onClick={() => setToastMessage('')} className="text-emerald-700 font-bold ml-4" aria-label="Dismiss message">
+            ×
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between shadow-xs">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError('')} className="text-rose-700 font-bold ml-4" aria-label="Dismiss error">
             ×
           </button>
         </div>

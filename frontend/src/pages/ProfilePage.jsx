@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { getApiError } from '../utils/formatters';
 
 const toFormState = (user) => ({
   name: user?.name || '',
@@ -12,13 +13,7 @@ const toFormState = (user) => ({
   longitude: user?.longitude ?? '',
 });
 
-const getErrorMessage = (error, fallback) => {
-  const fieldErrors = error.response?.data?.fieldErrors;
-  if (fieldErrors) {
-    return Object.values(fieldErrors)[0];
-  }
-  return error.response?.data?.message || fallback;
-};
+const getErrorMessage = (error, fallback) => getApiError(error, fallback).message;
 
 export const ProfilePage = () => {
   const { user, updateUser, clearSession } = useAuth();
@@ -128,8 +123,8 @@ export const ProfilePage = () => {
               </div>
             </div>
 
-            {profileError && <p className="mt-5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">{profileError}</p>}
-            {profileMessage && <p className="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">{profileMessage}</p>}
+            {profileError && <p role="alert" className="mt-5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">{profileError}</p>}
+            {profileMessage && <p role="status" className="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">{profileMessage}</p>}
 
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
@@ -165,7 +160,7 @@ export const ProfilePage = () => {
               <h2 className="text-lg font-bold text-slate-900">Change password</h2>
               <p className="mt-1 text-xs text-slate-500">Changing your password signs you out of every active EcoBite session.</p>
             </div>
-            {passwordError && <p className="mt-5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">{passwordError}</p>}
+            {passwordError && <p role="alert" className="mt-5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">{passwordError}</p>}
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="sm:col-span-2"><label htmlFor="current-password" className="block text-sm font-medium text-slate-700">Current password</label><input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required value={password.currentPassword} onChange={handlePasswordField} className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm outline-none" /></div>
               <div><label htmlFor="profile-new-password" className="block text-sm font-medium text-slate-700">New password</label><input id="profile-new-password" name="newPassword" type="password" autoComplete="new-password" required minLength="8" value={password.newPassword} onChange={handlePasswordField} className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm outline-none" /></div>
