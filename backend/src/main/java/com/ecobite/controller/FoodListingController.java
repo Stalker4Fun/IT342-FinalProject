@@ -6,13 +6,15 @@ import com.ecobite.dto.UpdateListingRequest;
 import com.ecobite.security.CustomUserDetails;
 import com.ecobite.service.FoodListingService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/listings")
@@ -35,18 +37,20 @@ public class FoodListingController {
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('DONOR')")
-    public ResponseEntity<List<ListingResponse>> getMyListings(
+    public ResponseEntity<Page<ListingResponse>> getMyListings(
             @RequestParam(value = "status", required = false) String status,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal CustomUserDetails principal) {
-        return ResponseEntity.ok(foodListingService.getDonorListings(principal, status));
+        return ResponseEntity.ok(foodListingService.getDonorListings(principal, status, pageable));
     }
 
     @GetMapping("/available")
     @PreAuthorize("hasAnyRole('RECIPIENT', 'ADMIN')")
-    public ResponseEntity<List<ListingResponse>> getAvailableListings(
+    public ResponseEntity<Page<ListingResponse>> getAvailableListings(
             @RequestParam(value = "search", required = false) String search,
+            @PageableDefault(size = 20, sort = "pickupDeadline", direction = Sort.Direction.ASC) Pageable pageable,
             @AuthenticationPrincipal CustomUserDetails principal) {
-        return ResponseEntity.ok(foodListingService.getAvailableListings(principal, search));
+        return ResponseEntity.ok(foodListingService.getAvailableListings(principal, search, pageable));
     }
 
     @GetMapping("/{listingId}")

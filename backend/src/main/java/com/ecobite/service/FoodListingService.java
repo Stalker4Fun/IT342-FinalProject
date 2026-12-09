@@ -20,6 +20,11 @@ import com.ecobite.repository.UserRepository;
 import com.ecobite.security.CustomUserDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +42,10 @@ public class FoodListingService {
     private static final Logger log = LoggerFactory.getLogger(FoodListingService.class);
     private static final long MIN_LEAD_MINUTES = 5;
     private static final long MAX_WINDOW_DAYS = 7;
+    private static final int MIN_QUANTITY = 1;
+    private static final int MAX_QUANTITY = 10000;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final FoodListingRepository foodListingRepository;
     private final FoodClaimRepository foodClaimRepository;
@@ -63,6 +72,7 @@ public class FoodListingService {
             throw new ForbiddenOperationException("Only food donors can create surplus food listings.");
         }
 
+        validateQuantity(request.quantity());
         validatePickupDeadline(request.pickupDeadline());
 
         FoodListing listing = new FoodListing(
@@ -74,31 +84,38 @@ public class FoodListingService {
         );
 
         FoodListing saved = foodListingRepository.save(listing);
-        notificationService.onListingCreated(saved);
+        try {
+            notificationService.onListingCreated(saved);
+        } catch (RuntimeException ex) {
+            log.error("Notification dispatch failed for newly created listing #{}; continuing gracefully: {}",
+                    saved.getListingId(), ex.getMessage(), ex);
+        }
         return ListingResponse.fromEntity(saved, null, null);
     }
 
     /**
-     * Donor views all of their own listings, optionally filtered by status.
+     * Donor views all of their own listings, optionally filtered by status and paginated.
      */
     @Transactional
-    public List<ListingResponse> getDonorListings(CustomUserDetails principal, String statusFilter) {
+    public Page<ListingResponse> getDonorListings(CustomUserDetails principal, String statusFilter, Pageable pageable) {
         expireOverdueListingsInternal();
-        List<FoodListing> listings;
+        Pageable safePageable = sanitizePageable(pageable, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<FoodListing> listingPage;
         if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
             ListingStatus status = parseListingStatus(statusFilter);
-            listings = foodListingRepository.findByDonorUserIdAndStatusOrderByCreatedAtDesc(principal.getUserId(), status);
+            listingPage = foodListingRepository.findByDonorUserIdAndStatus(principal.getUserId(), status, safePageable);
         } else {
-            listings = foodListingRepository.findByDonorUserIdOrderByCreatedAtDesc(principal.getUserId());
+            listingPage = foodListingRepository.findByDonorUserId(principal.getUserId(), safePageable);
         }
-        return mapWithClaims(listings, null);
+        List<ListingResponse> responses = mapWithClaims(listingPage.getContent(), null);
+        return new PageImpl<>(responses, safePageable, listingPage.getTotalElements());
     }
 
     /**
      * FR-003.1 & FR-001.2: Approved Recipients view the live feed of active (AVAILABLE, unexpired) listings.
      */
     @Transactional
-    public List<ListingResponse> getAvailableListings(CustomUserDetails principal, String search) {
+    public Page<ListingResponse> getAvailableListings(CustomUserDetails principal, String search, Pageable pageable) {
         User viewer = requireUser(principal.getUserId());
         if (viewer.getRole() == Role.RECIPIENT && !viewer.isVerified()) {
             throw new ForbiddenOperationException(
@@ -107,25 +124,20 @@ public class FoodListingService {
         }
 
         expireOverdueListingsInternal();
-        Instant now = Instant.now();
-        List<FoodListing> activeListings = foodListingRepository.findActiveByStatusOrderByPickupDeadlineAsc(
+        Pageable safePageable = sanitizePageable(pageable, Sort.by(Sort.Direction.ASC, "pickupDeadline"));
+        String normalizedSearch = search != null ? search.trim() : "";
+        Page<FoodListing> activePage = foodListingRepository.findActiveByStatusAndSearch(
                 ListingStatus.AVAILABLE,
-                now
+                Instant.now(),
+                normalizedSearch,
+                safePageable
         );
 
-        String normalizedSearch = search != null ? search.trim().toLowerCase(Locale.ROOT) : "";
-        return activeListings.stream()
-                .filter(listing -> normalizedSearch.isEmpty()
-                        || listing.getTitle().toLowerCase(Locale.ROOT).contains(normalizedSearch)
-                        || listing.getDescription().toLowerCase(Locale.ROOT).contains(normalizedSearch)
-                        || listing.getDonor().getName().toLowerCase(Locale.ROOT).contains(normalizedSearch)
-                        || listing.getDonor().getAddress().toLowerCase(Locale.ROOT).contains(normalizedSearch))
-                .map(listing -> ListingResponse.fromEntity(
-                        listing,
-                        null,
-                        calculateDistanceKm(viewer, listing.getDonor())
-                ))
-                .toList();
+        return activePage.map(listing -> ListingResponse.fromEntity(
+                listing,
+                null,
+                calculateDistanceKm(viewer, listing.getDonor())
+        ));
     }
 
     /**
@@ -187,6 +199,7 @@ public class FoodListingService {
             );
         }
 
+        validateQuantity(request.quantity());
         validatePickupDeadline(request.pickupDeadline());
 
         listing.setTitle(request.title().trim());
@@ -214,16 +227,17 @@ public class FoodListingService {
             );
         }
 
+        FoodClaim activeClaim = foodClaimRepository
+                .findFirstByListingListingIdAndStatusOrderByClaimedAtDesc(listingId, ClaimStatus.RESERVED)
+                .orElseThrow(() -> new ConflictException(
+                        "Cannot complete listing because no active reserved claim was found."
+                ));
+
         listing.setStatus(ListingStatus.COMPLETED);
         FoodListing updated = foodListingRepository.save(listing);
 
-        FoodClaim activeClaim = foodClaimRepository
-                .findFirstByListingListingIdAndStatusOrderByClaimedAtDesc(listingId, ClaimStatus.RESERVED)
-                .orElse(null);
-        if (activeClaim != null) {
-            activeClaim.setStatus(ClaimStatus.COMPLETED);
-            foodClaimRepository.save(activeClaim);
-        }
+        activeClaim.setStatus(ClaimStatus.COMPLETED);
+        foodClaimRepository.save(activeClaim);
 
         return ListingResponse.fromEntity(updated, activeClaim, null);
     }
@@ -283,19 +297,21 @@ public class FoodListingService {
     }
 
     /**
-     * Admin platform-wide listing oversight.
+     * Admin platform-wide listing oversight with pagination.
      */
     @Transactional
-    public List<ListingResponse> getAllListingsForAdmin(String statusFilter) {
+    public Page<ListingResponse> getAllListingsForAdmin(String statusFilter, Pageable pageable) {
         expireOverdueListingsInternal();
-        List<FoodListing> listings;
+        Pageable safePageable = sanitizePageable(pageable, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<FoodListing> listingPage;
         if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
             ListingStatus status = parseListingStatus(statusFilter);
-            listings = foodListingRepository.findByStatusWithDonorOrderByCreatedAtDesc(status);
+            listingPage = foodListingRepository.findByStatus(status, safePageable);
         } else {
-            listings = foodListingRepository.findAllWithDonorOrderByCreatedAtDesc();
+            listingPage = foodListingRepository.findAllWithDonor(safePageable);
         }
-        return mapWithClaims(listings, null);
+        List<ListingResponse> responses = mapWithClaims(listingPage.getContent(), null);
+        return new PageImpl<>(responses, safePageable, listingPage.getTotalElements());
     }
 
     /**
@@ -348,7 +364,22 @@ public class FoodListingService {
         }
     }
 
+    private void validateQuantity(Integer quantity) {
+        if (quantity == null || quantity < MIN_QUANTITY || quantity > MAX_QUANTITY) {
+            throw new FieldValidationException(
+                    "Quantity must be between " + MIN_QUANTITY + " and " + MAX_QUANTITY + " servings/packs.",
+                    Map.of("quantity", "Quantity must be between " + MIN_QUANTITY + " and " + MAX_QUANTITY + " servings/packs.")
+            );
+        }
+    }
+
     private void validatePickupDeadline(Instant pickupDeadline) {
+        if (pickupDeadline == null) {
+            throw new FieldValidationException(
+                    "Pickup deadline is required.",
+                    Map.of("pickupDeadline", "Pickup deadline is required.")
+            );
+        }
         Instant now = Instant.now();
         Instant minAllowed = now.plus(MIN_LEAD_MINUTES, ChronoUnit.MINUTES);
         Instant maxAllowed = now.plus(MAX_WINDOW_DAYS, ChronoUnit.DAYS);
@@ -365,6 +396,16 @@ public class FoodListingService {
                     Map.of("pickupDeadline", "Pickup deadline cannot be more than " + MAX_WINDOW_DAYS + " days from now for perishable food.")
             );
         }
+    }
+
+    private Pageable sanitizePageable(Pageable pageable, Sort defaultSort) {
+        if (pageable == null || pageable.isUnpaged()) {
+            return PageRequest.of(0, DEFAULT_PAGE_SIZE, defaultSort);
+        }
+        int safePage = Math.max(0, pageable.getPageNumber());
+        int safeSize = Math.min(Math.max(1, pageable.getPageSize()), MAX_PAGE_SIZE);
+        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : defaultSort;
+        return PageRequest.of(safePage, safeSize, sort);
     }
 
     private ListingStatus parseListingStatus(String statusFilter) {

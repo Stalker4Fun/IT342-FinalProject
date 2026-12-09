@@ -12,6 +12,11 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: false
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -23,6 +28,9 @@ spring:
           auth: ${MAIL_AUTH:false}
           starttls:
             enable: ${MAIL_STARTTLS:false}
+          connectiontimeout: ${MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${MAIL_TIMEOUT_MS:5000}
+          writetimeout: ${MAIL_WRITE_TIMEOUT_MS:5000}
 
 server:
   port: 8080
@@ -44,10 +52,14 @@ ecobite:
   reset-token:
     expiration-minutes: ${RESET_TOKEN_EXPIRATION_MINUTES:15}
   seed:
-    demo-data: ${SEED_DEMO_DATA:true}
+    demo-data: ${SEED_DEMO_DATA:false}
+    demo-password: ${DEMO_TEST_PASSWORD:Password123}
   twilio:
     enabled: ${TWILIO_ENABLED:false}
+    api-base-url: ${TWILIO_API_BASE_URL:https://api.twilio.com}
     account-sid: ${TWILIO_ACCOUNT_SID:}
     auth-token: ${TWILIO_AUTH_TOKEN:}
     from-number: ${TWILIO_FROM_NUMBER:}
     alert-radius-km: ${SMS_ALERT_RADIUS_KM:5.0}
+    connect-timeout-ms: ${TWILIO_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${TWILIO_READ_TIMEOUT_MS:5000}
