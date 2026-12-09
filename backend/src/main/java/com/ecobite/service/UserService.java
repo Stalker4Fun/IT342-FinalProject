@@ -22,7 +22,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -278,9 +277,9 @@ public class UserService {
 
             try {
                 passwordResetEmailService.sendPasswordResetEmail(user, rawToken, resetTokenExpirationMinutes);
-            } catch (MailException ex) {
-                // Preserve the generic response so SMTP failures cannot reveal which emails are registered.
-                log.error("Unable to send password reset email for user {}", user.getUserId(), ex);
+            } catch (RuntimeException ex) {
+                // Preserve the generic response so SMTP failures cannot crash the endpoint or reveal registered emails.
+                log.error("Unable to send password reset email for user {}: {}", user.getUserId(), ex.getMessage(), ex);
             }
         });
     }
