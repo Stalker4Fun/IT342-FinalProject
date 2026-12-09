@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import {
+  extractPageData,
   formatDateTime,
   formatRelativeDeadline,
   fromDateTimeLocalValue,
@@ -11,10 +12,13 @@ import {
 } from '../utils/formatters';
 
 const STATUS_TABS = ['ALL', 'AVAILABLE', 'RESERVED', 'COMPLETED', 'CANCELED', 'EXPIRED'];
+const PAGE_SIZE = 12;
 
 export const DonorListingsPage = () => {
   const location = useLocation();
   const [activeTab, setActiveTab] = useState('ALL');
+  const [page, setPage] = useState(0);
+  const [pageMeta, setPageMeta] = useState({ totalPages: 0, totalElements: 0, first: true, last: true });
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState(null);
@@ -32,13 +36,23 @@ export const DonorListingsPage = () => {
   const [editFieldErrors, setEditFieldErrors] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const fetchListings = async (status) => {
+  const fetchListings = async (status, targetPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const query = status && status !== 'ALL' ? `?status=${status}` : '';
-      const res = await api.get(`/api/listings/my${query}`);
-      setListings(res.data);
+      const params = new URLSearchParams({ page: String(targetPage), size: String(PAGE_SIZE) });
+      if (status && status !== 'ALL') {
+        params.set('status', status);
+      }
+      const res = await api.get(`/api/listings/my?${params.toString()}`);
+      const pageData = extractPageData(res.data);
+      setListings(pageData.content);
+      setPageMeta({
+        totalPages: pageData.totalPages,
+        totalElements: pageData.totalElements,
+        first: pageData.first,
+        last: pageData.last,
+      });
     } catch (err) {
       setError(getApiError(err, 'Failed to load your food listings.').message);
     } finally {
@@ -47,8 +61,9 @@ export const DonorListingsPage = () => {
   };
 
   useEffect(() => {
-    fetchListings(activeTab);
-  }, [activeTab]);
+    fetchListings(activeTab, page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, page]);
 
   useEffect(() => {
     if (toast) {
@@ -75,18 +90,42 @@ export const DonorListingsPage = () => {
     setEditError('');
     setEditFieldErrors({});
 
+    const nextErrors = {};
+    const trimmedTitle = editForm.title.trim();
+    const trimmedDescription = editForm.description.trim();
+    const parsedQuantity = Number(editForm.quantity);
     const isoDeadline = fromDateTimeLocalValue(editForm.pickupDeadline);
+
+    if (trimmedTitle.length < 3 || trimmedTitle.length > 120) {
+      nextErrors.title = 'Title must be between 3 and 120 characters.';
+    }
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1 || parsedQuantity > 10000) {
+      nextErrors.quantity = 'Quantity must be a whole number between 1 and 10,000.';
+    }
+    if (trimmedDescription.length < 5 || trimmedDescription.length > 1000) {
+      nextErrors.description = 'Description must be between 5 and 1000 characters.';
+    }
+    if (!isoDeadline) {
+      nextErrors.pickupDeadline = 'Please provide a valid pickup deadline.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setEditFieldErrors(nextErrors);
+      setEditError('Please correct the highlighted fields before saving.');
+      return;
+    }
+
     setSavingEdit(true);
     try {
       await api.put(`/api/listings/${editingListing.listingId}`, {
-        title: editForm.title.trim(),
-        description: editForm.description.trim(),
-        quantity: Number(editForm.quantity),
+        title: trimmedTitle,
+        description: trimmedDescription,
+        quantity: parsedQuantity,
         pickupDeadline: isoDeadline,
       });
       setEditingListing(null);
       setToast('Food listing updated successfully.');
-      await fetchListings(activeTab);
+      await fetchListings(activeTab, page);
     } catch (err) {
       const parsed = getApiError(err, 'Failed to update listing.');
       setEditError(parsed.message);
@@ -204,7 +243,10 @@ export const DonorListingsPage = () => {
           <button
             key={tab}
             type="button"
-            onClick={() => setActiveTab(tab)}
+            onClick={() => {
+              setPage(0);
+              setActiveTab(tab);
+            }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === tab
                 ? 'bg-emerald-600 text-white shadow-xs'
@@ -245,7 +287,7 @@ export const DonorListingsPage = () => {
               </div>
             )}
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={handleSaveEdit} noValidate className="space-y-4">
               <div>
                 <label htmlFor="edit-title" className="block text-xs font-semibold text-slate-700">
                   Title
@@ -317,8 +359,9 @@ export const DonorListingsPage = () => {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={savingEdit}
                   onClick={() => setEditingListing(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -357,6 +400,7 @@ export const DonorListingsPage = () => {
           </Link>
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {listings.map((listing) => {
             const statusMeta = getListingStatusMeta(listing.status);
@@ -481,6 +525,32 @@ export const DonorListingsPage = () => {
             );
           })}
         </div>
+        {pageMeta.totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2">
+            <p className="text-xs text-slate-500">
+              Page {page + 1} of {pageMeta.totalPages} ({pageMeta.totalElements} listings)
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={pageMeta.first || loading}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={pageMeta.last || loading}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
     </div>
   );

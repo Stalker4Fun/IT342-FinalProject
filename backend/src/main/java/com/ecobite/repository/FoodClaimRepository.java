@@ -2,6 +2,9 @@ package com.ecobite.repository;
 
 import com.ecobite.entity.ClaimStatus;
 import com.ecobite.entity.FoodClaim;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,14 +20,11 @@ public interface FoodClaimRepository extends JpaRepository<FoodClaim, Long> {
     @Query("SELECT c FROM FoodClaim c JOIN FETCH c.listing l JOIN FETCH l.donor JOIN FETCH c.recipient WHERE c.claimId = :claimId")
     Optional<FoodClaim> findByIdWithDetails(@Param("claimId") Long claimId);
 
-    @Query("SELECT c FROM FoodClaim c JOIN FETCH c.listing l JOIN FETCH l.donor JOIN FETCH c.recipient WHERE c.recipient.userId = :recipientId ORDER BY c.claimedAt DESC")
-    List<FoodClaim> findByRecipientUserIdOrderByClaimedAtDesc(@Param("recipientId") Long recipientId);
+    @EntityGraph(attributePaths = {"listing", "listing.donor", "recipient"})
+    Page<FoodClaim> findByRecipientUserId(Long recipientId, Pageable pageable);
 
-    @Query("SELECT c FROM FoodClaim c JOIN FETCH c.listing l JOIN FETCH l.donor JOIN FETCH c.recipient WHERE c.recipient.userId = :recipientId AND c.status = :status ORDER BY c.claimedAt DESC")
-    List<FoodClaim> findByRecipientUserIdAndStatusOrderByClaimedAtDesc(
-            @Param("recipientId") Long recipientId,
-            @Param("status") ClaimStatus status
-    );
+    @EntityGraph(attributePaths = {"listing", "listing.donor", "recipient"})
+    Page<FoodClaim> findByRecipientUserIdAndStatus(Long recipientId, ClaimStatus status, Pageable pageable);
 
     @Query("SELECT c FROM FoodClaim c JOIN FETCH c.recipient WHERE c.listing.listingId = :listingId AND c.status = :status ORDER BY c.claimedAt DESC")
     Optional<FoodClaim> findFirstByListingListingIdAndStatusOrderByClaimedAtDesc(

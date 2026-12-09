@@ -3,6 +3,9 @@ package com.ecobite.repository;
 import com.ecobite.entity.FoodListing;
 import com.ecobite.entity.ListingStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,26 +27,38 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, Long> 
     @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor WHERE l.listingId = :listingId")
     Optional<FoodListing> findByIdWithDonor(@Param("listingId") Long listingId);
 
-    @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor WHERE l.donor.userId = :donorId ORDER BY l.createdAt DESC")
-    List<FoodListing> findByDonorUserIdOrderByCreatedAtDesc(@Param("donorId") Long donorId);
+    @EntityGraph(attributePaths = {"donor"})
+    Page<FoodListing> findByDonorUserId(Long donorId, Pageable pageable);
 
-    @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor WHERE l.donor.userId = :donorId AND l.status = :status ORDER BY l.createdAt DESC")
-    List<FoodListing> findByDonorUserIdAndStatusOrderByCreatedAtDesc(
-            @Param("donorId") Long donorId,
-            @Param("status") ListingStatus status
-    );
+    @EntityGraph(attributePaths = {"donor"})
+    Page<FoodListing> findByDonorUserIdAndStatus(Long donorId, ListingStatus status, Pageable pageable);
 
-    @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor WHERE l.status = :status AND l.pickupDeadline > :now ORDER BY l.pickupDeadline ASC")
-    List<FoodListing> findActiveByStatusOrderByPickupDeadlineAsc(
+    @EntityGraph(attributePaths = {"donor"})
+    @Query("""
+            SELECT l FROM FoodListing l
+            WHERE l.status = :status
+              AND l.pickupDeadline > :now
+              AND (
+                  :search = ''
+                  OR LOWER(l.title) LIKE LOWER(CONCAT('%', :search, '%'))
+                  OR LOWER(l.description) LIKE LOWER(CONCAT('%', :search, '%'))
+                  OR LOWER(l.donor.name) LIKE LOWER(CONCAT('%', :search, '%'))
+                  OR LOWER(l.donor.address) LIKE LOWER(CONCAT('%', :search, '%'))
+              )
+            """)
+    Page<FoodListing> findActiveByStatusAndSearch(
             @Param("status") ListingStatus status,
-            @Param("now") Instant now
+            @Param("now") Instant now,
+            @Param("search") String search,
+            Pageable pageable
     );
 
-    @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor ORDER BY l.createdAt DESC")
-    List<FoodListing> findAllWithDonorOrderByCreatedAtDesc();
+    @EntityGraph(attributePaths = {"donor"})
+    @Query("SELECT l FROM FoodListing l")
+    Page<FoodListing> findAllWithDonor(Pageable pageable);
 
-    @Query("SELECT l FROM FoodListing l JOIN FETCH l.donor WHERE l.status = :status ORDER BY l.createdAt DESC")
-    List<FoodListing> findByStatusWithDonorOrderByCreatedAtDesc(@Param("status") ListingStatus status);
+    @EntityGraph(attributePaths = {"donor"})
+    Page<FoodListing> findByStatus(ListingStatus status, Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE FoodListing l SET l.status = :expiredStatus, l.updatedAt = :now WHERE l.status = :availableStatus AND l.pickupDeadline <= :now")
@@ -56,6 +71,8 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, Long> 
     long countByDonorUserId(Long donorId);
 
     long countByDonorUserIdAndStatus(Long donorId, ListingStatus status);
+
+    long countByDonorUserIdAndStatusAndPickupDeadlineAfter(Long donorId, ListingStatus status, Instant now);
 
     long countByStatus(ListingStatus status);
 

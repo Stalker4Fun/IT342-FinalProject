@@ -18,6 +18,10 @@ import com.ecobite.security.CustomUserDetails;
 import com.ecobite.security.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -40,6 +44,8 @@ import java.util.regex.Pattern;
 @Service
 public class UserService {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
     private static final Pattern PH_PHONE_PATTERN = Pattern.compile("^09\\d{9}$");
     private static final Pattern E164_PHONE_PATTERN = Pattern.compile("^\\+\\d{10,15}$");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -129,6 +135,7 @@ public class UserService {
         }
     }
 
+    @Transactional(readOnly = true)
     public UserResponse getUserProfile(Long userId, CustomUserDetails principal) {
         enforceSelfOwnership(userId, principal);
         User user = userRepository.findById(userId)
@@ -334,19 +341,22 @@ public class UserService {
         }
     }
 
+    @Transactional(readOnly = true)
     public UserResponse getCurrentUser(CustomUserDetails principal) {
         User user = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return UserResponse.fromEntity(user);
     }
 
+    @Transactional(readOnly = true)
     public DashboardDonorResponse getDonorDashboard(CustomUserDetails principal) {
         User user = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         String status = user.isVerified() ? "ACTIVE" : "PENDING";
         Long donorId = user.getUserId();
         long totalListings = foodListingRepository.countByDonorUserId(donorId);
-        long availableListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.AVAILABLE);
+        long availableListings = foodListingRepository.countByDonorUserIdAndStatusAndPickupDeadlineAfter(
+                donorId, ListingStatus.AVAILABLE, Instant.now());
         long reservedListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.RESERVED);
         long completedListings = foodListingRepository.countByDonorUserIdAndStatus(donorId, ListingStatus.COMPLETED);
         long totalServingsRescued = foodListingRepository.sumQuantityByDonorUserIdAndStatus(donorId, ListingStatus.COMPLETED);
@@ -362,6 +372,7 @@ public class UserService {
         );
     }
 
+    @Transactional(readOnly = true)
     public DashboardRecipientResponse getRecipientDashboard(CustomUserDetails principal) {
         User user = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -388,6 +399,7 @@ public class UserService {
         );
     }
 
+    @Transactional(readOnly = true)
     public DashboardAdminResponse getAdminDashboard() {
         long totalUsers = userRepository.count();
         long totalDonors = userRepository.countByRole(Role.DONOR);
@@ -416,16 +428,30 @@ public class UserService {
         );
     }
 
-    public List<UserResponse> getRecipients(String status) {
-        List<User> list;
+    @Transactional(readOnly = true)
+    public Page<UserResponse> getRecipients(String status, Pageable pageable) {
+        Pageable safePageable = sanitizePageable(pageable, Sort.by(Sort.Direction.ASC, "userId"));
+        Page<User> page;
         if ("pending".equalsIgnoreCase(status)) {
-            list = userRepository.findByRoleAndIsVerified(Role.RECIPIENT, false);
+            page = userRepository.findByRoleAndIsVerified(Role.RECIPIENT, false, safePageable);
         } else if ("approved".equalsIgnoreCase(status)) {
-            list = userRepository.findByRoleAndIsVerified(Role.RECIPIENT, true);
+            page = userRepository.findByRoleAndIsVerified(Role.RECIPIENT, true, safePageable);
+        } else if (status == null || status.isBlank() || "all".equalsIgnoreCase(status)) {
+            page = userRepository.findByRole(Role.RECIPIENT, safePageable);
         } else {
-            list = userRepository.findByRole(Role.RECIPIENT);
+            throw new InvalidRequestException("Invalid recipient status filter: " + status);
         }
-        return list.stream().map(UserResponse::fromEntity).toList();
+        return page.map(UserResponse::fromEntity);
+    }
+
+    private Pageable sanitizePageable(Pageable pageable, Sort defaultSort) {
+        if (pageable == null || pageable.isUnpaged()) {
+            return PageRequest.of(0, DEFAULT_PAGE_SIZE, defaultSort);
+        }
+        int safePage = Math.max(0, pageable.getPageNumber());
+        int safeSize = Math.min(Math.max(1, pageable.getPageSize()), MAX_PAGE_SIZE);
+        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : defaultSort;
+        return PageRequest.of(safePage, safeSize, sort);
     }
 
     @Transactional

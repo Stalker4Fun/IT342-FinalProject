@@ -231,8 +231,8 @@ class Increment3CoreFeaturesIntegrationTest {
         mockMvc.perform(get("/api/listings/available?search=Buffet")
                         .header("Authorization", "Bearer " + verifiedRecipientToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].listingId").value(listingId))
-                .andExpect(jsonPath("$[0].distanceKm").isNumber());
+                .andExpect(jsonPath("$.content[0].listingId").value(listingId))
+                .andExpect(jsonPath("$.content[0].distanceKm").isNumber());
 
         // FR-003.2: Verified recipient claims listing -> 201, status=RESERVED
         MvcResult claimRes = mockMvc.perform(post("/api/claims/" + listingId)
@@ -279,8 +279,8 @@ class Increment3CoreFeaturesIntegrationTest {
         mockMvc.perform(get("/api/claims/my?status=COMPLETED")
                         .header("Authorization", "Bearer " + secondRecipientToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].listingId").value(listingId))
-                .andExpect(jsonPath("$[0].claimStatus").value("COMPLETED"));
+                .andExpect(jsonPath("$.content[0].listingId").value(listingId))
+                .andExpect(jsonPath("$.content[0].claimStatus").value("COMPLETED"));
 
         // Donor marks another listing as CANCELED (even after being claimed)
         Long cancelListingId = createSampleListing(donorToken, "Late Night Pastries", 10, Instant.now().plus(3, ChronoUnit.HOURS));
@@ -297,7 +297,7 @@ class Increment3CoreFeaturesIntegrationTest {
         mockMvc.perform(get("/api/admin/listings")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray());
+                .andExpect(jsonPath("$.content").isArray());
     }
 
     @Test

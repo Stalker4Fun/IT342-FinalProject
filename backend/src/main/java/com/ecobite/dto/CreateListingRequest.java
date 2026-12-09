@@ -19,6 +19,7 @@ public record CreateListingRequest(
         Integer quantity,
 
         @NotNull(message = "Pickup deadline is required")
+        @Future(message = "Pickup deadline must be in the future")
         Instant pickupDeadline
 ) {
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import {
+  extractPageData,
   formatDateTime,
   formatRelativeDeadline,
   getApiError,
@@ -12,23 +13,36 @@ import {
 } from '../utils/formatters';
 
 const CLAIM_TABS = ['ALL', 'RESERVED', 'COMPLETED', 'CANCELED'];
+const PAGE_SIZE = 10;
 
 export const RecipientClaimsPage = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('ALL');
+  const [page, setPage] = useState(0);
+  const [pageMeta, setPageMeta] = useState({ totalPages: 0, totalElements: 0, first: true, last: true });
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancelingId, setCancelingId] = useState(null);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
 
-  const fetchClaims = async (status) => {
+  const fetchClaims = async (status, targetPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const query = status && status !== 'ALL' ? `?status=${status}` : '';
-      const res = await api.get(`/api/claims/my${query}`);
-      setClaims(res.data);
+      const params = new URLSearchParams({ page: String(targetPage), size: String(PAGE_SIZE) });
+      if (status && status !== 'ALL') {
+        params.set('status', status);
+      }
+      const res = await api.get(`/api/claims/my?${params.toString()}`);
+      const pageData = extractPageData(res.data);
+      setClaims(pageData.content);
+      setPageMeta({
+        totalPages: pageData.totalPages,
+        totalElements: pageData.totalElements,
+        first: pageData.first,
+        last: pageData.last,
+      });
     } catch (err) {
       setError(getApiError(err, 'Failed to load your claimed food reservations.').message);
     } finally {
@@ -37,8 +51,9 @@ export const RecipientClaimsPage = () => {
   };
 
   useEffect(() => {
-    fetchClaims(activeTab);
-  }, [activeTab]);
+    fetchClaims(activeTab, page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, page]);
 
   const handleCancelClaim = async (claim) => {
     if (
@@ -115,7 +130,10 @@ export const RecipientClaimsPage = () => {
           <button
             key={tab}
             type="button"
-            onClick={() => setActiveTab(tab)}
+            onClick={() => {
+              setPage(0);
+              setActiveTab(tab);
+            }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === tab
                 ? 'bg-emerald-600 text-white shadow-xs'
@@ -228,15 +246,17 @@ export const RecipientClaimsPage = () => {
                   </div>
 
                   <div className="flex flex-wrap gap-3 pt-1">
-                    <a
-                      href={directionsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                    >
-                      <span>Open Directions in Google Maps</span>
-                      <span>↗</span>
-                    </a>
+                    {directionsUrl && (
+                      <a
+                        href={directionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                      >
+                        <span>Open Directions in Google Maps</span>
+                        <span>↗</span>
+                      </a>
+                    )}
 
                     {claim.claimStatus === 'RESERVED' && (
                       <button
@@ -263,11 +283,12 @@ export const RecipientClaimsPage = () => {
                         src={mapEmbedUrl}
                         className="w-full h-full border-0"
                         loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
                       />
                     </div>
                   ) : (
                     <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 flex flex-col items-center justify-center text-center h-full min-h-[180px]">
-                      <p className="text-xs font-semibold text-slate-700">Coordinates not provided by donor</p>
+                      <p className="text-xs font-semibold text-slate-700">Map preview unavailable</p>
                       <p className="text-[11px] text-slate-500 mt-1">
                         Use the Google Maps Directions button to route to {claim.donorAddress}.
                       </p>
@@ -277,6 +298,31 @@ export const RecipientClaimsPage = () => {
               </article>
             );
           })}
+          {pageMeta.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-xs text-slate-500">
+                Page {page + 1} of {pageMeta.totalPages} ({pageMeta.totalElements} claims)
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pageMeta.first || loading}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={pageMeta.last || loading}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
